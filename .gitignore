@@ -1,0 +1,11 @@
+*
+!*/
+!/*.py
+!/museum_engine/*.py
+!/museum_engine/neu
+!/museum_engine/design
+!/museum_engine/vendors
+!/.gitignore
+!/README.md
+!/Application.txt
+!/LICENSE-NEU

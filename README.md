@@ -1,27 +1,31 @@
 # Project Apple
 
-I made Project Apple because I kept buying stuff on the Bazaar that I already had sitting in a sack somewhere. It runs locally on my computer. This repo is just the documentation. I keep the actual project private.
+Private, strictly read only Python application for personal Hypixel SkyBlock progression and economic analysis. The application runs locally. This repository contains the source for the review version and [the application description](Application.txt).
 
-## What I use it for
+## Profile access
 
-Say I'm working on Museum donations. I want to know which pieces I already have, what I can craft and whether it's even worth crafting the rest. If two recipes use the same materials, I need to count those materials once across the whole shopping list. Otherwise I'm going back to the Bazaar halfway through.
+I request my own profile information manually to account for materials I already own and items I have already donated to the Museum. For example, if multiple recipes require the same material, the calculator totals those requirements before deducting available stock.
 
-I also compare the cost of the ingredients to what someone is actually asking for the finished item on the AH. If I need a whole set, one cheap piece doesn't tell me what the set costs.
+[bank_sync.py](bank_sync.py) requests my SkyBlock profiles once, selects Apple, then requests Museum data for that profile. [profile_sync.py](profile_sync.py) decodes inventory data and [museum_sync.py](museum_sync.py) reads donation records. Each successful import replaces a single local file, `~/.projectapple-public/current/current.json`. The optional profile flag in [bz_shopping_calc.py](bz_shopping_calc.py) requests current inventory for that calculation only.
 
-## What refreshes automatically
+Authenticated commands are disabled by default. They require approval and locally configured credentials. The published version omits the earlier Forge polling and profile comparison tools. It has no scheduled profile requests, session tracking or gameplay automation.
 
-The market tools can refresh public Bazaar and Auction House listings. Those endpoints don't require an API key. The dashboard can also reread saved files on my computer. Neither of those actions requests my profile.
+## Public market data
 
-## What I need a personal key for
+[collect.py](collect.py) stores market observations locally. [ah_deal_scanner.py](ah_deal_scanner.py) compares auction listings and equipment upgrades. [gather_compare.py](gather_compare.py) compares gathering outputs. [museum_engine](museum_engine) contains the donation planner, recipe calculations and Museum interface. The interface can refresh public market prices and reread the saved local profile. It cannot initiate a profile request.
 
-I'd like to click refresh when I need a current list of what I own. That would request my own SkyBlock profile and Museum donations, then use my available inventory, sacks, storage and collections to update the plan locally. The API can't tell me what's in my private island chests.
+## Running the public tools
 
-I removed the automatic profile checks from the Forge tool and disabled profile sync in the dashboard while I wait for approval. The project has local tools for working with older saved files. I'm requesting access for manual lookups only. I won't use the API to track play sessions or poll players in the background.
+With Python 3.12, run the following from the repository root. The tests run offline. The two examples request public market data without a key.
 
-## What stays private
+```sh
+python3 -B -m unittest discover
+python3 -B bz_shopping_calc.py ENCHANTED_COAL:112
+python3 -B gather_compare.py woods --qty 1600
+```
 
-My source code, saved player data and credentials stay out of this repo. I don't host a service for other players or sell access. I do all the crafting, buying and selling myself in game.
+This is a source release. Private databases, generated dashboards, credentials, personal configuration and inventory files are excluded. Some integration tests skip when local fixtures are absent. The full Museum planner also needs local item data, a recipe archive and the NumPy and SciPy solver dependencies.
 
-Project Apple is independent and isn't affiliated with or endorsed by Hypixel.
+Museum data derived from [NotEnoughUpdates Repository](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO) is covered by [LICENSE-NEU](LICENSE-NEU).
 
-[Application text](Application.txt) · [Hypixel API policy](https://developer.hypixel.net/policies/)
+Project Apple is independent and is not affiliated with or endorsed by Hypixel.

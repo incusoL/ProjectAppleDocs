@@ -1,0 +1,129 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>AppleDesk · Museum</title>
+<style>
+*{box-sizing:border-box}body{background:#0c1018;color:#f3f5fb;font:15px/1.45 system-ui;margin:auto;max-width:1250px;padding:24px}header{background:linear-gradient(115deg,#202339,#372c50 55%,#82463c);padding:26px;border-radius:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:18px}h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,4vw,46px);letter-spacing:-.05em}small,p,aside{color:#b6c2d7}strong,b{color:#76edca}progress{display:block;accent-color:#74efc5;width:100%;margin:10px 0}nav{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}button,select,input{color:inherit;font:inherit;background:#182233;border:1px solid #374457;border-radius:9px;padding:9px 13px;max-width:100%}button{cursor:pointer}button:hover,button.on{color:#7ef2cd;border-color:#7ef2cd}section{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(335px,100%),1fr));gap:15px;align-items:start}article{background:#161d29;border:1px solid #2b3648;border-radius:16px;overflow:hidden}h2{margin:26px 0 10px;letter-spacing:-.035em}h2 small{font-size:15px;letter-spacing:0;font-weight:400}h3{display:flex;align-items:center;gap:12px;background:linear-gradient(105deg,var(--color),#192030);padding:16px;min-height:94px;font-size:18px;letter-spacing:-.03em}img{image-rendering:pixelated;object-fit:contain}article div,summary{padding:12px 16px;border-top:1px solid #2a3445}summary{cursor:pointer}article button{float:right;padding:5px 9px;font-size:13px}code{font-size:11px;overflow-wrap:anywhere;user-select:all}em{font-style:normal;color:#ffca83}aside{margin:12px 0}a{color:#8bdcff}footer{margin-top:25px}#status{font-size:13px}
+</style>
+<header><div><b>PROJECT APPLE　 /　 MUSEUM</b><h1>Super Deluxe</h1><p id=metrics></p></div><div><strong id=score></strong><progress max=600 id=bar></progress><button id=sync>Sync progress</button></div></header>
+<aside id=status></aside><nav><select id=mode aria-label="Donation strategy"><option>Direct recipes</option><option>AH only</option><option>Protect tradeable gear</option></select><input id=find placeholder="Find item or merchant" aria-label="Search"></nav>
+<details id=deepPanel style="background:#151c29;border:1px solid #303b50;border-radius:16px;padding:18px;margin:16px 0">
+<summary style="color:#72e8c4;cursor:pointer;font-weight:700">Recipe trees &amp; shop routes · <span id=auditPrice>Open Museum 6.command to refresh</span></summary>
+<p>Choose one complete plan below. The standard cards are a separate comparison. Check shop access and donation credit first.</p>
+<select id=auditMode aria-label="Recipe route" style="max-width:100%"></select>
+<pre id=auditText style="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;max-height:60vh;overflow:auto"></pre></details>
+<nav id=tabs></nav><aside>Donations permanently bind tradeable gear. Check the Museum XP bar before buying. Auction snapshot <span id=stamp></span>. Recheck price and availability in game.</aside>
+<details id=basket><summary>Craft shopping list · instant buys after inventory deductions</summary><div id=mats></div></details><main id=list></main><footer><small>Independent project · Unaffiliated with Hypixel · <a href="https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO/blob/master/constants/museum.json">NEU set lists</a> · Icons via Coflnet</small></footer>
+<script>
+let [routes,catalog,initial]=__DATA__;
+const $=id=>document.getElementById(id), fmt=n=>n.toLocaleString('en-US');
+const places={'Husbandry Merchant':'The Barn · 116, 73, −256','Diana':'Hub · Community Center · bring 32 Gold Ingots','Skymart':'Garden · Desk','Junker Joel':'Backwater Bayou · 6, 72, 4','Rosetta':'Hub  −54, 69, −89','Weaponsmith':'Hub  −51, 69, −86','Farm Merchant':'Hub  63, 72, −114','Lumber Merchant':'Hub  −125, 73, −43','Master Tactician Funk':'The Park  −453, 110, 29','Ophelia':'Dungeon Hub  −50, 119, −10'};
+const categories=['All','Ready','Merchants','Gather & craft','Auctions','Donated'];
+let state=initial,filter='All';
+const live=location.protocol==='http:';
+const escapeText=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+function place(s){
+ return s.replace('inventory/backpack_contents/','Backpack index ').replace('inventory/ender_chest_contents','Ender Chest').replace('inventory/inv_contents','Inventory').replace('inventory/equipment_contents','Equipped').replace('inventory/inv_armor','Worn').replace('loadout/armor/','Wardrobe ').replace('loadout/equipment/','Equipment ').split('/')[0]
+}
+function craft(k,need){
+ const s=state.stock;
+ if(k==='SPEEDSTER'){
+  const counts={HELMET:5,CHESTPLATE:8,LEGGINGS:7,BOOTS:4};
+  const total=need.reduce((sum,p)=>sum+counts[p[7].split('_').pop()],0)
+  return 'Garden · Sugar Cane<br>'+total+' Enchanted Sugar required · '+s.ENCHANTED_SUGAR+' held<br>Harvest '+fmt(Math.max(0,(total-s.ENCHANTED_SUGAR)*160-s.SUGAR_CANE))+' more cane. Craft missing pieces in standard armor shapes.'
+ }
+ if(k==='PRISMARINE_BLADE')return 'Fishing · Prismarine Shard II unlocked<br>Gather '+Math.max(0,64-s.PRISMARINE_SHARD)+' more shards and '+Math.max(0,1-s.STICK)+' stick. Stack 32 shards above 32 shards above a stick.'
+ return ''
+}
+function render(){
+ const mode=$('mode').selectedIndex,groups=new Map(),credited=new Set(state.donated);
+ let total=mode===0?(catalog.adjustment||0):0,missing=0;
+ for(const [name,xp,end,parts,prev,key] of routes[mode]){
+  const done=state.donated.includes(key)
+  const held=p=>state.locations[p[7]] && !(mode===2&&p[1])
+  const need=parts.filter(p=>!held(p))
+  const cost=need.reduce((n,p)=>n+p[1],0)
+  const vendor=need.find(p=>places[p[3]])?.[3]
+  const making=need.some(p=>p[3]==='Craft');const kind=done?'Donated':!need.length?'Ready':vendor?'Merchants':making?'Gather & craft':'Auctions'
+  const alt=done||!need.length||mode!==0?'':catalog.notes[key]||''
+  const gain=catalog.credit[key].filter(k=>!credited.has(k)).reduce((n,k)=>n+(catalog.xp[k]||0),0)
+  for(const k of catalog.credit[key])credited.add(k)
+  if(!done){total+=cost;missing+=need.filter(p=>(!p[1]&&p[3]!=='Craft')||p[4]&&p[4]<=Date.now()).length}
+  if(filter==='All'?done:filter==='Gather & craft'?!making:filter!==kind)continue
+  const group=vendor&&!done?vendor:kind
+  if(![name,group,places[group],alt,...parts.flat(),...parts.map(p=>place(state.locations[p[7]]||''))].join(' ').toLowerCase().includes($('find').value.toLowerCase()))continue
+  const tint=done?'#284441':!need.length?'#1d4942':vendor?'#58402b':alt?'#264763':'#482e60'
+  const lines=parts.map(p=>{
+   const [label,c,id,seller,expiry,depth,next,item]=p
+   let info=done?'Donated':held(p)?place(state.locations[item])+(seller==='Held'?'':' · binds on donation'):seller==='Craft'?'Craft · '+fmt(c)+' coins':!c?'Moved · sync or reprice':vendor&&!id?seller+' · '+fmt(c):expiry<=Date.now()?'Expired · reprice':escapeText(seller)+' · '+fmt(c)+' coins'
+   const copy=fresh()&&id&&!done&&!held(p)&&expiry>Date.now()
+   return '<div>'+(copy?'<button data-id="'+id+'">Copy BIN</button>':'')+escapeText(label.split(' · ')[0])+'<p>'+info+'</p>'+(copy?'<code>/viewauction '+id+'</code><br><small>'+depth+' listings · next '+(next?fmt(next):'—')+'</small>':'')+'</div>'
+  }).join('')
+  const card='<article style="--color:'+tint+'"><h3><img width=50 height=50 loading=lazy alt="" onerror="this.hidden=true" src="https://sky.coflnet.com/static/icon/'+encodeURIComponent(parts[0][7])+'/vanilla"><span>'+escapeText(name)+'<br><small>'+(done?'Donated':'+'+gain+' XP　·　'+(need.length?fmt(cost)+' coins':'Ready'))+'</small></span></h3>'+(alt?'<div><em>'+alt+'</em></div>':'')+(parts.length>1?'<details><summary>'+ (done?parts.length:parts.length-need.length)+' / '+parts.length+' pieces · Show set</summary>'+lines+'</details>':lines)+'</article>'
+  if(!groups.has(group))groups.set(group,[])
+  groups.get(group).push(card)
+ }
+ $('basket').hidden=mode!==0
+ $('mats').innerHTML=state.at!==initial.at?'Inventory changed. Recalculate the batch before ordering.':catalog.basket
+ $('score').textContent=state.xp+' / 600 modeled XP';$('bar').value=state.xp
+ $('metrics').textContent=(fresh()?fmt(total)+' coins in remaining quotes':'Estimates only · BIN copying paused')+(missing?' · '+missing+' need repricing':'')
+ $('tabs').innerHTML=categories.map(t=>'<button class="'+(t===filter?'on':'')+'">'+t+'</button>').join('')
+ $('list').innerHTML=[...groups].map(([g,cards])=>'<h2>'+g+'　<small>'+(places[g]||'')+'</small></h2><section>'+cards.join('')+'</section>').join('')||'No matching donations.'
+}
+$('tabs').onclick=e=>{if(e.target.tagName==='BUTTON'){filter=e.target.textContent;render()}}
+$('mode').onchange=render;$('find').oninput=render
+$('list').onclick=async e=>{
+ const b=e.target;if(!b.dataset.id||!fresh())return
+ try{await navigator.clipboard.writeText('/viewauction '+b.dataset.id);b.textContent='Copied'}catch{window.getSelection().selectAllChildren(b.parentElement.querySelector('code'));b.textContent='Ctrl/Cmd+C'}
+}
+window.appleMuseumUpdate=next=>{
+ if(next.at>state.at){state=next;showAudit('');render()}
+ $('status').textContent='Profile '+state.at.slice(0,19).replace('T',' ')+' UTC · Local changes checked every minute · Last check '+new Date().toLocaleTimeString()
+}
+async function refresh(){
+ if(!live){
+  const script=document.createElement('script');script.src='Museum6-data.js?t='+Date.now();script.onload=()=>script.remove();script.onerror=()=>{$('status').textContent='Local snapshot unavailable. Open Museum 6.command on your Mac.'};document.head.append(script);return
+ }
+ try{
+  const response=await fetch('/state')
+  if(!response.ok)throw Error('Saved profile unavailable.')
+  window.appleMuseumUpdate(await response.json())
+ }catch(err){$('status').textContent=err.message}
+}
+$('stamp').textContent='__STAMP__ UTC'
+function showAudit(report){
+ const menu=$('auditMode'), prior=menu.selectedIndex
+ menu.replaceChildren()
+ $('auditText').textContent=''
+ $('auditPrice').textContent='No fresh audit'
+ menu.hidden=!report
+ if(!report)return
+ const [header,...plans]=report.split('━'.repeat(54))
+ for(const plan of plans)menu.add(new Option(plan.trim().split('\n')[0]))
+ menu.selectedIndex=prior>=0?prior:0
+ menu.onchange=()=>{$('auditText').textContent=header+plans[menu.selectedIndex];$('auditText').scrollTop=0}
+ menu.onchange()
+ $('auditPrice').textContent='Compare '+plans.length+' routes'
+}
+let auctionTime=0,busy=false
+function fresh(){return live && state.at===initial.at && Date.now()-auctionTime<180000}
+async function market(){
+ if(!live||document.hidden||busy)return
+ busy=true
+ try{
+  const response=await fetch('/market',{headers:{'X-Apple-Market':'1'}})
+  if(!response.ok)throw Error()
+  const batch=await response.json()
+  if(batch.data[2].at<state.at||Date.now()-batch.stamp>=180000)throw Error()
+  ;[routes,catalog,initial]=batch.data
+  state=initial
+  auctionTime=batch.stamp;showAudit(batch.audit)
+  $('stamp').textContent=new Date(auctionTime).toISOString().slice(0,19).replace('T',' ')+' UTC · refresh every 2 min while visible'
+ }catch{
+  auctionTime=0;showAudit('')
+  $('stamp').textContent='Repricing pending · previous estimates only'
+ }finally{busy=false;render()}
+}
+setInterval(()=>{if(auctionTime&&!fresh()){auctionTime=0;showAudit('');render()}},5000)
+document.addEventListener('visibilitychange',market)
+market();setInterval(market,120000)
+$('sync').outerHTML='<small>Saved profile only</small>'
+render();window.appleMuseumUpdate(initial);refresh();setInterval(()=>refresh(),60000)
+</script></html>
